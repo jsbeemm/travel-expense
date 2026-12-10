@@ -1,5 +1,5 @@
 import { summarize } from './ledger.mjs';
-import { connect } from './persistence.mjs?v=20261210-setup2';
+import { connect } from './persistence.mjs?v=20261210-auth1';
 
 const $ = id => document.getElementById(id);
 const money = amount => new Intl.NumberFormat('en').format(amount) + ' MMK';

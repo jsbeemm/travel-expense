@@ -29,7 +29,8 @@ export async function connect() {
     import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js'),
     import('https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js'),
   ]);
-  const app = appSdk.initializeApp(firebaseConfig);
+  // Firebase Auth namespaces its saved session by app name.
+  const app = appSdk.initializeApp(firebaseConfig, 'travel-expense-web');
   const auth = authSdk.getAuth(app);
   const db = dbSdk.getFirestore(app);
   const { collection, doc, getDoc, onSnapshot, query, runTransaction, where } = dbSdk;
