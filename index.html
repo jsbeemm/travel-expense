@@ -1,50 +1,72 @@
 <!doctype html>
-<html lang="my">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#16392e">
-<title>ခရီးစရိတ်</title>
+<title>Trip expenses</title>
 <link rel="stylesheet" href="./style.css">
 <header>
-  <div class="bar"><strong>ခရီးစရိတ်</strong><button id="auth" class="light" hidden></button></div>
-  <div class="intro"><h1>ခရီးစရိတ် ခွဲဝေမယ်</h1><p id="storage"></p></div>
+  <div class="bar"><strong>Trip expenses</strong><button id="auth" class="light" hidden></button></div>
+  <div class="intro"><h1>Split trip expenses</h1><p id="storage"></p></div>
 </header>
 <main>
   <p id="notice" role="status" hidden></p>
+  <section id="login" class="card" hidden>
+    <h2>Sign in</h2>
+    <form id="sign-in">
+      <label>Username<input name="username" autocomplete="username" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <button>Sign in</button>
+    </form>
+  </section>
   <div id="workspace" hidden>
     <section class="card trips">
-      <label for="trip">ခရီးစဉ်</label>
-      <select id="trip" aria-label="ခရီးစဉ်"></select>
-      <form id="new-trip"><input name="title" aria-label="ခရီးစဉ်အမည်" placeholder="ခရီးစဉ်အမည်" maxlength="80" required><button>ခရီးစဉ်ထည့်မယ်</button></form>
+      <label for="trip">Trip</label>
+      <select id="trip" aria-label="Trip"></select>
+      <form id="new-trip"><input name="title" aria-label="Trip name" placeholder="Trip name" maxlength="80" required><button>Add trip</button></form>
+    </section>
+    <section id="account-tools" class="card" hidden>
+      <h2>Create traveler account</h2>
+      <form id="create-account">
+        <label>Username<input name="username" autocomplete="off" required></label>
+        <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+        <button>Create account</button>
+      </form>
     </section>
     <div id="details" hidden>
       <div class="metrics">
-        <section><p>စုစုပေါင်း အသုံးစရိတ်</p><strong id="total"></strong></section>
-        <section><p>ခရီးသွားသူ</p><strong id="count"></strong></section>
-        <section><p>ပေးပြီးငွေ</p><strong id="paid"></strong></section>
-        <section><p>ပေးဖို့ကျန်ငွေ</p><strong id="remaining"></strong></section>
+        <section><p>Trip expenses</p><strong id="total"></strong></section>
+        <section><p id="summary-label">Travelers</p><strong id="count"></strong></section>
+        <section><p>Paid</p><strong id="paid"></strong></section>
+        <section><p>Left to pay</p><strong id="remaining"></strong></section>
       </div>
       <div class="columns">
         <div>
-          <section class="card"><h2>ခရီးသွားသူများ</h2>
-            <form id="new-person" class="inline"><input name="person" aria-label="ခရီးသွားသူအမည်" placeholder="ခရီးသွားသူအမည်" maxlength="60" required><button>ထည့်မယ်</button></form>
+          <section class="card"><h2>Travelers</h2>
+            <form id="new-person" class="inline"><input name="person" aria-label="Traveler name" placeholder="Traveler name" maxlength="60" required><button>Add</button></form>
             <div id="people"></div>
+            <form id="assign-account" hidden>
+              <label>Traveler<select name="person" required></select></label>
+              <label>Username<input name="username" autocomplete="off" required></label>
+              <button>Link account to trip</button>
+              <button id="unlink-account" type="button" class="light">Unlink selected traveler</button>
+            </form>
           </section>
-          <section class="card"><h2>အသုံးစရိတ်</h2>
-            <p id="expense-help">အသုံးစရိတ်ထည့်ရန် ခရီးသွားသူ အရင်ထည့်ပါ။</p>
+          <section class="card"><h2>Expenses</h2>
+            <p id="expense-help">Add a traveler before recording expenses.</p>
             <form id="new-expense" hidden>
-              <label>အသုံးစရိတ်အမည်<input name="title" maxlength="100" required></label>
-              <label>ငွေပမာဏ (ကျပ်)<input name="amount" type="number" min="1" max="999999999" step="1" required></label>
-              <label>ငွေရှင်းသူ<select name="payer" required></select></label>
-              <fieldset><legend>ဘယ်သူတွေအတွက်လဲ</legend><div id="beneficiaries"></div></fieldset>
-              <button>အသုံးစရိတ်သိမ်းမယ်</button>
+              <label>Expense name<input name="title" maxlength="100" required></label>
+              <label>Amount (MMK)<input name="amount" type="number" min="1" max="999999999" step="1" required></label>
+              <label id="payer-field">Paid by<select name="payer" required></select></label>
+              <fieldset><legend>Split among</legend><div id="beneficiaries"></div></fieldset>
+              <button>Save expense</button>
             </form>
             <div id="expenses"></div>
           </section>
         </div>
         <div>
-          <section class="card"><h2>ဘယ်သူက ဘယ်သူ့ကို ပေးရမလဲ</h2><div id="due"></div></section>
-          <section class="card"><h2>ပေးပြီးငွေ မှတ်တမ်း</h2><div id="payments"></div></section>
+          <section class="card"><h2>Who owes whom</h2><div id="due"></div></section>
+          <section class="card"><h2>Payment history</h2><div id="payments"></div></section>
         </div>
       </div>
     </div>

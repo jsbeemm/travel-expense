@@ -1,6 +1,70 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function passwordUser() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    function admin() {
+      return passwordUser()
+        && get(/databases/$(database)/documents/travelExpenseRoles/admin).data.uid == request.auth.uid;
+    }
+
+    match /travelExpenseRoles/admin {
+      allow get: if passwordUser();
+    }
+
+    match /travelExpenseAccounts/{username} {
+      allow get: if admin();
+      allow create: if admin()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid is string;
+    }
+
+    match /travelExpenseTrips/{tripId} {
+      function member() {
+        return passwordUser() && request.auth.uid in resource.data.memberUids;
+      }
+
+      function validTrip() {
+        let trip = request.resource.data;
+        return trip.keys().hasOnly(['id', 'title', 'created', 'people', 'personIds', 'members', 'memberUids', 'expenses', 'payments'])
+          && trip.id == tripId && trip.title is string
+          && trip.title.size() > 0 && trip.title.size() <= 80
+          && trip.created is int && trip.people is list && trip.personIds is list
+          && trip.members is map && trip.memberUids is list
+          && trip.members.keys().toSet() == trip.memberUids.toSet()
+          && trip.expenses is list && trip.payments is list;
+      }
+
+      function validMemberExpense(expense) {
+        return expense.keys().hasOnly(['id', 'title', 'amount', 'payer', 'for', 'submittedBy'])
+          && expense.submittedBy == request.auth.uid
+          && expense.payer == resource.data.members[request.auth.uid]
+          && expense.id is string && expense.id.size() == 36
+          && expense.title is string && expense.title.size() > 0 && expense.title.size() <= 100
+          && expense.amount is int && expense.amount > 0 && expense.amount <= 999999999
+          && expense['for'] is list && expense['for'].size() > 0
+          && expense['for'].size() == expense['for'].toSet().size()
+          && expense['for'].hasOnly(resource.data.personIds);
+      }
+
+      function appendOwnExpense() {
+        let old = resource.data.expenses;
+        let revised = request.resource.data.expenses;
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['expenses'])
+          && revised is list && revised.size() == old.size() + 1
+          && revised == old.concat([revised[old.size()]])
+          && validMemberExpense(revised[old.size()]);
+      }
+
+      allow get, list: if admin() || member();
+      allow create: if admin() && validTrip();
+      allow update: if (admin() && validTrip()) || (member() && appendOwnExpense());
+      allow delete: if admin();
+    }
+
     match /users/{userId}/trips/{tripId} {
       allow read: if request.auth != null && request.auth.uid == userId;
       allow create, update: if request.auth != null && request.auth.uid == userId

@@ -1,4 +1,5 @@
 import { firebaseConfig } from './firebase-config.mjs';
+import { expenseForMember, loginEmail } from './accounts.mjs';
 
 export async function connect() {
   const key = 'travel-expense-local-v1';
@@ -30,22 +31,56 @@ export async function connect() {
   const app = appSdk.initializeApp(firebaseConfig);
   const auth = authSdk.getAuth(app);
   const db = dbSdk.getFirestore(app);
-  const { collection, doc, onSnapshot, runTransaction } = dbSdk;
+  const { collection, doc, getDoc, onSnapshot, query, runTransaction, setDoc, where } = dbSdk;
+  const registry = collection(db, 'travelExpenseAccounts');
+  const trips = collection(db, 'travelExpenseTrips');
+  const accountDoc = username => doc(registry, loginEmail(username).split('@')[0]);
+  const provisioningAuth = authSdk.getAuth(appSdk.initializeApp(firebaseConfig, 'provisioning'));
+  await authSdk.setPersistence(provisioningAuth, authSdk.inMemoryPersistence);
   return {
     observeAccount: callback => authSdk.onAuthStateChanged(auth, callback),
-    signIn: () => authSdk.signInWithPopup(auth, new authSdk.GoogleAuthProvider()),
+    signIn: (username, password) => authSdk.signInWithEmailAndPassword(auth, loginEmail(username), password),
     signOut: () => authSdk.signOut(auth),
-    watch(callback, onError, user) {
-      return onSnapshot(collection(db, 'users', user.uid, 'trips'), snapshot => {
+    async isAdmin(user) {
+      const role = await getDoc(doc(db, 'travelExpenseRoles', 'admin'));
+      return role.data()?.uid === user.uid;
+    },
+    async createAccount(username, password) {
+      const ref = accountDoc(username);
+      if ((await getDoc(ref)).exists()) throw new Error('This username already exists.');
+      const credential = await authSdk.createUserWithEmailAndPassword(provisioningAuth, loginEmail(username), password);
+      try {
+        await setDoc(ref, { uid: credential.user.uid });
+      } catch (error) {
+        await authSdk.deleteUser(credential.user).catch(() => {});
+        throw error;
+      } finally {
+        await authSdk.signOut(provisioningAuth);
+      }
+    },
+    async findAccount(username) {
+      const entry = await getDoc(accountDoc(username));
+      if (!entry.exists()) throw new Error('No account matches this username.');
+      return entry.data().uid;
+    },
+    watch(callback, onError, user, admin) {
+      const source = admin ? trips : query(trips, where('memberUids', 'array-contains', user.uid));
+      return onSnapshot(source, snapshot => {
         callback(snapshot.docs.map(item => item.data()));
       }, onError);
     },
-    async change(id, update, user) {
-      const ref = doc(db, 'users', user.uid, 'trips', id);
+    async change(id, update) {
+      const ref = doc(trips, id);
       await runTransaction(db, async transaction => {
         const current = await transaction.get(ref);
         transaction.set(ref, update(current.data()));
       });
+    },
+    submitExpense(id, expense, user) {
+      return this.change(id, trip => ({
+        ...trip,
+        expenses: [...trip.expenses, expenseForMember(trip, user.uid, expense)],
+      }));
     },
   };
 }

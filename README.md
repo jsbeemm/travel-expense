@@ -1,21 +1,25 @@
-# ခရီးစရိတ်
+# Trip expenses
 
-ခရီးစဉ်တစ်ခုဖွင့်ပြီး သွားမယ့်သူတွေရဲ့ အမည်ကို ထည့်ပါ။ အသုံးစရိတ်တစ်ခုစီမှာ စိုက်ရှင်းသူနဲ့ ဘယ်သူတွေအတွက် ကျသင့်လဲ ရွေးပါ။ အက်ပ်က ရွေးထားတဲ့သူတွေကို အညီအမျှ ခွဲပေးပြီး ကျပ်ပြည့်ခွဲမရတဲ့ အကြွင်းကို ရွေးထားသူတွေရဲ့ စာရင်းအစဉ်အတိုင်း တစ်ကျပ်စီ ပေါင်းပေးတယ်။
+The admin creates trips, adds travelers, creates traveler accounts, and links each account to a traveler on a trip. Travelers sign in with a username and password. They see their share and settlements and can record an expense they paid. A traveler expense counts as soon as it is saved. The admin records repayments and can remove incorrect entries.
 
-ပေးရမယ့် စာရင်းကနေ တကယ်ပေးပြီးတဲ့ ပမာဏကို ထည့်မှတ်ပါ။ အက်ပ်က လူတိုင်းရဲ့ လက်ကျန်ကို ပြန်တွက်ပြီး ပေးဖို့ကျန်တဲ့သူနဲ့ လက်ခံရမယ့်သူကို ပြပေးတယ်။
+Expenses are split equally among the selected travelers in whole MMK. Any remainder is allocated one kyat at a time in traveler order. Recording a partial repayment recalculates the outstanding balances.
 
-## စက်ထဲမှာ စမ်းသုံးရန်
+## Set up the admin
 
-Repository folder မှာ `npx --yes http-server . -p 8080 -c-1` ကို run ပြီး [localhost:8080](http://localhost:8080) ကို ဖွင့်ပါ။ Firebase config မထည့်ရသေးချိန်မှာ စမ်းသုံးထားတဲ့ စာရင်းကို လက်ရှိ browser မှာ သိမ်းတယ်။ Firebase ချိတ်လိုက်တဲ့အခါ Google account ဖြင့် ဝင်ပြီး Firestore စာရင်းကို သုံးနိုင်တယ်။ စမ်းသုံးစာရင်းက browser ထဲမှာပဲ ကျန်မယ်။
+1. In Firebase Authentication, enable the **Email/Password** sign-in provider.
+2. In **Authentication → Users**, create an account with the email `yourusername@login.travel-expense.invalid` and a password you choose. Use a lowercase username of 3–32 letters, digits, periods, underscores, or hyphens, starting with a letter or digit. Copy the account's UID.
+3. In the default Firestore database, create a document at `travelExpenseRoles/admin`. Add a string field named `uid` whose value is the copied UID.
+4. Deploy the Firestore rules. If the Firebase project serves another app, merge the new paths into the existing rules before deploying. For a dedicated project, run `firebase deploy --only firestore:rules --project js-bee`.
+5. Sign in to the web app with the username portion and the chosen password. Use **Create traveler account**, then **Link account to trip** on the selected trip.
 
-## Firebase ချိတ်ရန်
+The email-shaped login identifier is internal to Firebase. The app does not send password reset emails to it. Use a unique password for each account and share initial passwords privately.
 
-1. [Firebase Console](https://console.firebase.google.com/) မှာ project တစ်ခုဖွင့်၊ Web app မှတ်ပုံတင်ပြီး ရလာတဲ့ Web app config ကို `firebase-config.mjs` မှာ ထည့်ပါ။ [Firebase Web setup](https://firebase.google.com/docs/web/setup)
-2. Authentication မှာ Google provider ဖွင့်ပြီး GitHub Pages domain ကို Authorized domains ထဲ ထည့်ပါ။ စက်ထဲမှာ Google sign-in စမ်းမယ်ဆိုရင် `localhost` ကိုလည်း စစ်ပါ။ [Google sign-in setup](https://firebase.google.com/docs/auth/web/google-signin)
-3. Cloud Firestore database ဖွင့်ပြီး `npx firebase-tools deploy --only firestore:rules --project YOUR_PROJECT_ID` ဖြင့် rules ကို တင်ပါ။ Firebase CLI မှာ အရင် login ဝင်ထားရမယ်။
+Trip members can read the underlying ledger for the trips they join. The member dashboard highlights their own expenses, share, and settlements. Firestore rules limit members to appending expenses with themselves as payer. Admin access is assigned by UID in the Firebase Console.
 
-ခရီးစဉ်စာရင်းကို ဖန်တီးသူရဲ့ Google account နဲ့ သိမ်းထားပြီး အဲဒီ account နဲ့ ဝင်ထားတဲ့ စက်တွေမှာ ပြန်ဖွင့်နိုင်တယ်။ ခရီးသွားသူတွေရဲ့ အမည်တွေကို စာရင်းထဲမှာ ထည့်နိုင်တယ်။
+Trips previously entered with Google sign-in live in the legacy `users/{uid}/trips` collection. The new shared dashboard uses `travelExpenseTrips`.
 
-## GitHub Pages
+## Run locally or publish
 
-GitHub repository ကို push လုပ်ပြီး Settings → Pages မှာ **Deploy from a branch** ကို ရွေးပါ။ Source ကို repository ရဲ့ default branch နဲ့ **/(root)** ထားပါ။ [GitHub Pages publishing source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+Run `npx --yes http-server . -p 8080 -c-1` and open [localhost:8080](http://localhost:8080). The committed Firebase config connects to `js-bee`. Setting the config to `null` enables browser-only demo mode.
+
+For GitHub Pages, set **Settings → Pages → Deploy from a branch** to **main** and **/(root)**.

@@ -2,12 +2,13 @@ import { summarize } from './ledger.mjs';
 import { connect } from './persistence.mjs';
 
 const $ = id => document.getElementById(id);
-const money = amount => new Intl.NumberFormat('my-MM').format(amount) + ' ကျပ်';
+const money = amount => new Intl.NumberFormat('en').format(amount) + ' MMK';
 const uuid = () => crypto.randomUUID();
 let trips = [];
 let selected = '';
 let newlyCreated = '';
 let account;
+let admin = false;
 let unsubscribe;
 let busy = false;
 let storage;
@@ -45,30 +46,59 @@ function row(title, detail, amount) {
   return result;
 }
 
+function withRemove(item, tripId, field, id, label) {
+  if (!admin) return item;
+  const button = element('button', 'Remove', 'light');
+  button.type = 'button';
+  button.setAttribute('aria-label', 'Remove ' + label);
+  button.onclick = () => {
+    if (!confirm('Remove ' + label + ' from this trip?')) return;
+    save(tripId, trip => ({ ...trip, [field]: trip[field].filter(entry => entry.id !== id) }), null, button);
+  };
+  item.append(button);
+  return item;
+}
+
 function render() {
   const trip = trips.find(item => item.id === selected) || trips[0];
   selected = trip?.id || '';
   $('trip').replaceChildren(...(trips.length
     ? trips.map(item => new Option(item.title, item.id))
-    : [new Option('ခရီးစဉ် မရှိသေးပါ', '')]));
+    : [new Option('No trips yet', '')]));
   $('trip').value = selected;
   $('details').hidden = !trip;
+  $('new-trip').hidden = !admin;
+  $('account-tools').hidden = !admin || !storage?.signIn;
   if (!trip) return;
 
   const { total, people, due } = summarize(trip);
+  const memberId = trip.members?.[account?.uid];
+  const visiblePeople = admin ? people : people.filter(person => person.id === memberId);
+  const visibleDue = admin ? due : due.filter(payment => payment.from === memberId || payment.to === memberId);
+  const visiblePayments = admin ? trip.payments : trip.payments.filter(payment => payment.from === memberId || payment.to === memberId);
+  const visibleExpenses = admin ? trip.expenses : trip.expenses.filter(expense => expense.payer === memberId || expense.for.includes(memberId));
   const names = new Map(trip.people.map(person => [person.id, person.name]));
+  $('new-person').hidden = !admin;
+  $('payer-field').hidden = !admin;
+  $('new-expense').elements.payer.disabled = !admin;
+  $('assign-account').hidden = !admin || !storage?.signIn || !people.length;
+  const personSelect = $('assign-account').elements.person;
+  const selectedPerson = personSelect.value;
+  personSelect.replaceChildren(...people.map(person => new Option(person.name, person.id)));
+  if (names.has(selectedPerson)) personSelect.value = selectedPerson;
   $('total').textContent = money(total);
-  $('count').textContent = new Intl.NumberFormat('my-MM').format(people.length);
-  $('paid').textContent = money(trip.payments.reduce((sum, payment) => sum + payment.amount, 0));
-  $('remaining').textContent = money(due.reduce((sum, payment) => sum + payment.amount, 0));
-  showRows('people', people.map(person => row(
+  $('summary-label').textContent = admin ? 'Travelers' : 'Your share';
+  $('count').textContent = admin ? String(people.length) : money(visiblePeople[0]?.share || 0);
+  $('paid').textContent = money(visiblePayments.reduce((sum, payment) => sum + (admin || payment.from === memberId ? payment.amount : 0), 0));
+  $('remaining').textContent = money(visibleDue.reduce((sum, payment) => sum + (admin || payment.from === memberId ? payment.amount : 0), 0));
+  showRows('people', visiblePeople.map(person => row(
     person.name,
-    'စိုက်ရှင်းထားငွေ ' + money(person.paid) + ' · ' + (
-      person.balance > 0 ? 'ရရန် ' + money(person.balance)
-        : person.balance < 0 ? 'ပေးရန် ' + money(-person.balance) : 'လက်ကျန်မရှိ'
+    'Paid upfront: ' + money(person.paid) + ' · ' + (
+      person.balance > 0 ? 'To receive: ' + money(person.balance)
+        : person.balance < 0 ? 'To pay: ' + money(-person.balance) : 'Settled'
     ),
-    'ကျသင့်ငွေ ' + money(person.share),
-  )), 'ခရီးသွားသူ မထည့်ရသေးပါ။');
+    'Share: ' + money(person.share),
+  )), 'No travelers yet.');
 
   const expenseForm = $('new-expense');
   expenseForm.hidden = !people.length;
@@ -88,19 +118,20 @@ function render() {
     $('beneficiaries').dataset.people = people.map(person => person.id).join(',');
   }
 
-  showRows('expenses', [...trip.expenses].reverse().map(expense => row(
+  showRows('expenses', [...visibleExpenses].reverse().map(expense => withRemove(row(
     expense.title,
-    'ငွေရှင်းသူ ' + names.get(expense.payer) + ' · အတွက် ' + expense.for.map(id => names.get(id)).join(', '),
+    'Paid by ' + names.get(expense.payer) + ' · Split among ' + expense.for.map(id => names.get(id)).join(', '),
     money(expense.amount),
-  )), 'အသုံးစရိတ် မရှိသေးပါ။');
+  ), trip.id, 'expenses', expense.id, expense.title)), 'No expenses yet.');
   const route = payment => names.get(payment.from) + ' → ' + names.get(payment.to);
-  showRows('due', due.map(payment => {
-    const item = row(route(payment), 'ပေးဖို့ကျန်ငွေ', money(payment.amount));
+  showRows('due', visibleDue.map(payment => {
+    const item = row(route(payment), 'Left to pay', money(payment.amount));
+    if (!admin) return item;
     const form = element('form');
     const amount = element('input');
     Object.assign(amount, { type: 'number', min: '1', max: String(payment.amount), value: String(payment.amount), required: true });
-    amount.setAttribute('aria-label', route(payment) + ' ပေးပြီးငွေ (ကျပ်)');
-    form.append(amount, element('button', 'ပေးပြီး မှတ်မယ်'));
+    amount.setAttribute('aria-label', route(payment) + ' payment amount (MMK)');
+    form.append(amount, element('button', 'Record payment'));
     form.onsubmit = event => {
       event.preventDefault();
       const value = amount.valueAsNumber;
@@ -108,36 +139,41 @@ function render() {
       save(trip.id, current => {
         const outstanding = summarize(current).due.find(item => item.from === payment.from && item.to === payment.to);
         if (!Number.isSafeInteger(value) || value < 1 || value > (outstanding?.amount || 0)) {
-          throw new Error('လက်ကျန်ငွေ ပြောင်းသွားပါပြီ။ ပမာဏကို ပြန်စစ်ပါ။');
+          throw new Error('The outstanding balance has changed. Check the amount and try again.');
         }
         return { ...current, payments: [...current.payments, { from: payment.from, to: payment.to, amount: value, id }] };
       }, null, event.submitter);
     };
     item.append(form);
     return item;
-  }), 'ပေးဖို့ကျန်ငွေ မရှိပါ။');
-  showRows('payments', [...trip.payments].reverse().map(payment => row(
-    route(payment), 'ပေးပြီး', money(payment.amount),
-  )), 'ပေးပြီးငွေ မှတ်တမ်း မရှိသေးပါ။');
+  }), 'No outstanding payments.');
+  showRows('payments', [...visiblePayments].reverse().map(payment => withRemove(row(
+    route(payment), 'Paid', money(payment.amount),
+  ), trip.id, 'payments', payment.id, 'payment for ' + route(payment))), 'No payments recorded yet.');
 }
 
-async function save(id, update, form, button) {
+async function act(operation, button) {
   if (busy) return;
   busy = true;
   if (button) button.disabled = true;
   notice();
   try {
-    const items = await storage.change(id, update, account);
-    if (form?.id === 'new-trip') newlyCreated = id;
-    form?.reset();
-    if (items) receive(items);
-    else receive(trips);
+    await operation();
   } catch (error) {
-    notice('သိမ်းမရပါ။ ' + error.message);
+    notice('Could not complete the request. ' + error.message);
   } finally {
     busy = false;
     if (button) button.disabled = false;
   }
+}
+
+function save(id, update, form, button) {
+  return act(async () => {
+    const items = await storage.change(id, update);
+    if (form?.id === 'new-trip') newlyCreated = id;
+    form?.reset();
+    receive(items || trips);
+  }, button);
 }
 
 function bindForm(id, handler) {
@@ -150,19 +186,19 @@ function bindForm(id, handler) {
 
 bindForm('new-trip', (data, form, button) => {
   const title = data.get('title').trim();
-  if (!title) return notice('ခရီးစဉ်အမည် ထည့်ပါ။');
+  if (!title) return notice('Enter a trip name.');
   const id = uuid();
-  const trip = { id, title, created: Date.now(), people: [], expenses: [], payments: [] };
+  const trip = { id, title, created: Date.now(), people: [], personIds: [], members: {}, memberUids: [], expenses: [], payments: [] };
   save(id, () => trip, form, button);
 });
 
 bindForm('new-person', (data, form, button) => {
   const name = data.get('person').trim();
-  if (!name) return notice('ခရီးသွားသူအမည် ထည့်ပါ။');
+  if (!name) return notice('Enter a traveler name.');
   const person = { id: uuid(), name };
   save(selected, trip => {
-    if (trip.people.some(item => item.name === name)) throw new Error('ဒီအမည် ရှိပြီးသားပါ။');
-    return { ...trip, people: [...trip.people, person] };
+    if (trip.people.some(item => item.name === name)) throw new Error('This traveler name already exists.');
+    return { ...trip, people: [...trip.people, person], personIds: [...trip.people.map(item => item.id), person.id] };
   }, form, button);
 });
 
@@ -171,11 +207,53 @@ bindForm('new-expense', (data, form, button) => {
   const amount = Number(data.get('amount'));
   const beneficiaries = data.getAll('beneficiary');
   const payer = data.get('payer');
-  if (!title || !beneficiaries.length) return notice('အသုံးစရိတ်အမည်နဲ့ ကျသင့်မယ့်သူကို ထည့်ပါ။');
-  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 999999999) return notice('ငွေပမာဏ စစ်ပေးပါ။');
+  if (!title || !beneficiaries.length) return notice('Enter an expense name and select at least one traveler.');
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 999999999) return notice('Enter a valid whole amount.');
   const expense = { id: uuid(), title, amount, payer, for: beneficiaries };
-  save(selected, trip => ({ ...trip, expenses: [...trip.expenses, expense] }), form, button);
+  if (admin) {
+    save(selected, trip => ({ ...trip, expenses: [...trip.expenses, expense] }), form, button);
+  } else {
+    act(async () => {
+      await storage.submitExpense(selected, expense, account);
+      form.reset();
+    }, button);
+  }
 });
+
+bindForm('sign-in', (data, form, button) => act(async () => {
+  await storage.signIn(data.get('username'), data.get('password'));
+  form.reset();
+}, button));
+
+bindForm('create-account', (data, form, button) => act(async () => {
+  await storage.createAccount(data.get('username'), data.get('password'));
+  form.reset();
+  notice('Account created. Link its username to a traveler on a trip.');
+}, button));
+
+bindForm('assign-account', (data, form, button) => {
+  const tripId = selected;
+  act(async () => {
+    const uid = await storage.findAccount(data.get('username'));
+    const personId = data.get('person');
+    await storage.change(tripId, trip => {
+      const members = Object.fromEntries(Object.entries(trip.members).filter(([key, person]) => key !== uid && person !== personId));
+      members[uid] = personId;
+      return { ...trip, members, memberUids: Object.keys(members) };
+    });
+    form.reset();
+    notice('Account linked to this trip.');
+  }, button);
+});
+
+$('unlink-account').onclick = event => {
+  const personId = $('assign-account').elements.person.value;
+  if (!confirm('Remove this traveler’s access to the trip?')) return;
+  save(selected, trip => {
+    const members = Object.fromEntries(Object.entries(trip.members).filter(([, person]) => person !== personId));
+    return { ...trip, members, memberUids: Object.keys(members) };
+  }, null, event.currentTarget);
+};
 
 $('trip').onchange = () => {
   selected = $('trip').value;
@@ -185,21 +263,37 @@ $('trip').onchange = () => {
   render();
 };
 
-function watch(user) {
+async function watch(user) {
   unsubscribe?.();
   account = user;
+  admin = false;
   selected = '';
   newlyCreated = '';
   receive([]);
-  $('auth').textContent = user ? 'အကောင့်ထွက်မယ်' : 'Google ဖြင့် ဝင်မယ်';
-  $('workspace').hidden = !user;
-  if (user) unsubscribe = storage.watch(receive, error => notice(error.message), user);
+  $('auth').textContent = 'Sign out';
+  $('auth').hidden = !user;
+  $('login').hidden = !!user;
+  $('workspace').hidden = true;
+  if (!user) return;
+  if (!user.providerData.some(provider => provider.providerId === 'password')) {
+    await storage.signOut();
+    return;
+  }
+  try {
+    const role = await storage.isAdmin(user);
+    if (account !== user) return;
+    admin = role;
+    $('workspace').hidden = false;
+    unsubscribe = storage.watch(receive, error => notice(error.message), user, admin);
+  } catch (error) {
+    if (account === user) notice(error.message);
+  }
 }
 
 try {
   storage = await connect();
-  $('auth').hidden = !storage.signIn;
-  $('storage').textContent = storage.signIn ? 'Firebase တွင် သိမ်းမည်' : 'စမ်းသုံးရန် · ဒီဘရောက်ဇာထဲတွင် သိမ်းထားမည်';
+  $('auth').hidden = true;
+  $('storage').textContent = storage.signIn ? '' : 'Demo data is saved in this browser.';
   if (storage.signIn) {
     storage.observeAccount(watch);
     $('auth').onclick = async () => {
@@ -207,7 +301,6 @@ try {
       notice();
       try {
         if (account) await storage.signOut();
-        else await storage.signIn();
       } catch (error) {
         notice(error.message);
       } finally {
@@ -215,9 +308,10 @@ try {
       }
     };
   } else {
+    admin = true;
     $('workspace').hidden = false;
     storage.watch(receive);
   }
 } catch (error) {
-  notice('အက်ပ် ဖွင့်မရပါ။ ' + error.message);
+  notice('Could not open the app. ' + error.message);
 }
