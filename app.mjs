@@ -1,6 +1,5 @@
 import { summarize } from './ledger.mjs';
 import { connect } from './persistence.mjs';
-import { loginEmail } from './accounts.mjs';
 
 const $ = id => document.getElementById(id);
 const money = amount => new Intl.NumberFormat('en').format(amount) + ' MMK';
@@ -65,6 +64,9 @@ function withRemove(item, tripId, field, id, label) {
 function render() {
   $('open-settings').hidden = !account || $('workspace').hidden;
   $('account-tools').hidden = !admin || !storage?.signIn;
+  const reset = $('reset-account');
+  reset.hidden = !accounts.length;
+  updateOptions(reset.elements.account, 'Select an account', accounts.map(item => [item.name, item.id]));
   $('details').hidden = !trip;
   $('no-trip').hidden = !!trip || admin;
   if (!trip) return;
@@ -88,7 +90,7 @@ function render() {
     ? 'All traveler accounts are linked to this trip.'
     : 'Create a traveler account in Settings to add it here.';
   const picker = $('assign-account');
-  updateOptions(picker.elements.username, 'Select an account', available.map(item => [item.username, item.username]));
+  updateOptions(picker.elements.username, 'Select an account', available.map(item => [item.name, item.id]));
   $('existing-person').hidden = !unlinkedPeople.length;
   updateOptions(picker.elements.person, 'Add as a new traveler', unlinkedPeople.map(person => [person.name, person.id]));
   $('total').textContent = money(total);
@@ -222,21 +224,38 @@ bindForm('sign-in', (data, form, button) => act(async () => {
   form.reset();
 }, button));
 
+bindForm('traveler-sign-in', (data, form, button) => act(async () => {
+  await storage.signInTraveler(data.get('name'), data.get('pin'));
+  form.reset();
+}, button));
+
 function clearAccountDetails() {
   $('account-details').value = '';
   $('account-share').hidden = true;
 }
 
+function showAccountDetails(name, pin) {
+  const link = new URL(location.pathname, location.origin);
+  $('account-details').value = `App: ${link.href}\nTraveler: ${name}\nPIN: ${pin}`;
+  $('account-share').hidden = false;
+}
+
 bindForm('create-account', (data, form, button) => act(async () => {
   clearAccountDetails();
-  const username = loginEmail(data.get('username')).split('@')[0];
-  const password = data.get('password');
-  await storage.createAccount(username, password);
-  const link = new URL(location.pathname, location.origin);
-  $('account-details').value = `App: ${link.href}\nUsername: ${username}\nPassword: ${password}`;
-  $('account-share').hidden = false;
+  const pin = data.get('pin');
+  const { name } = await storage.createAccount(data.get('name'), pin);
+  showAccountDetails(name, pin);
   form.reset();
   notice('Account created. Select it under Travelers to add it to the trip.');
+}, button));
+
+bindForm('reset-account', (data, form, button) => act(async () => {
+  clearAccountDetails();
+  const pin = data.get('pin');
+  const { name } = await storage.resetAccount(data.get('account'), pin);
+  showAccountDetails(name, pin);
+  form.reset();
+  notice('PIN reset. Share the new sign-in details with the traveler.');
 }, button));
 
 $('copy-account').onclick = async () => {
@@ -258,20 +277,24 @@ function updateOptions(select, placeholder, options) {
 }
 
 bindForm('assign-account', (data, form, button) => {
-  const account = accounts.find(item => item.username === data.get('username'));
+  const account = accounts.find(item => item.id === data.get('username'));
   if (!account) return notice('Select a traveler account.');
   const existing = data.get('person');
-  const newPerson = { id: uuid(), name: account.username };
-  save(trip.id, trip => {
-    const members = { ...trip.members };
-    if (Object.hasOwn(members, account.uid)) throw new Error('This account is already linked.');
-    if (existing && (!trip.people.some(person => person.id === existing) || Object.values(members).includes(existing))) {
-      throw new Error('This traveler is no longer available to link.');
-    }
-    const people = existing ? trip.people : [...trip.people, newPerson];
-    members[account.uid] = existing || newPerson.id;
-    return { ...trip, people, personIds: people.map(person => person.id), members, memberUids: Object.keys(members) };
-  }, form, button);
+  const newPerson = { id: uuid(), name: account.name };
+  const tripId = trip.id;
+  act(async () => {
+    await storage.linkAccount(tripId, account.id, (trip, uid) => {
+      const members = { ...trip.members };
+      if (Object.hasOwn(members, uid)) throw new Error('This account is already linked.');
+      if (existing && (!trip.people.some(person => person.id === existing) || Object.values(members).includes(existing))) {
+        throw new Error('This traveler is no longer available to link.');
+      }
+      const people = existing ? trip.people : [...trip.people, newPerson];
+      members[uid] = existing || newPerson.id;
+      return { ...trip, people, personIds: people.map(person => person.id), members, memberUids: Object.keys(members) };
+    });
+    form.reset();
+  }, button);
 });
 
 function unlinkAccount(tripId, personId, button) {
@@ -291,7 +314,7 @@ for (const button of document.querySelectorAll('[data-close]')) {
 }
 for (const dialog of document.querySelectorAll('dialog')) {
   dialog.addEventListener('close', () => {
-    dialog.querySelector('form')?.reset();
+    for (const form of dialog.querySelectorAll('form')) form.reset();
     if (dialog.id === 'settings-dialog') clearAccountDetails();
     notice();
   });
@@ -308,21 +331,21 @@ async function watch(user) {
   $('workspace').hidden = true;
   receive([]);
   if (!user) return;
-  if (!user.providerData.some(provider => provider.providerId === 'password')) {
-    await storage.signOut();
-    return;
-  }
   try {
-    const role = await storage.isAdmin(user);
+    const role = await storage.sessionRole(user);
     if (account !== user) return;
-    admin = role;
+    if (!role) {
+      await storage.signOut();
+      return;
+    }
+    admin = role === 'admin';
     $('workspace').hidden = false;
     render();
     unsubscribe = watchSingapore(user);
     if (admin) {
       unsubscribeAccounts = storage.watchAccounts(items => {
         if (account !== user) return;
-        accounts = items.sort((a, b) => a.username.localeCompare(b.username));
+        accounts = items.sort((a, b) => a.name.localeCompare(b.name));
         render();
       }, error => notice(error.message));
     }
@@ -352,7 +375,6 @@ function watchSingapore(user) {
 
 try {
   storage = await connect();
-  if (storage.demo) $('create-account').elements.password.minLength = 1;
   $('auth').hidden = true;
   if (storage.signIn) {
     storage.observeAccount(watch);

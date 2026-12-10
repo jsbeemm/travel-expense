@@ -11,8 +11,18 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/travelExpenseRoles/admin).data.uid == request.auth.uid;
     }
 
+    function travelerUser() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'custom'
+        && request.auth.token.travelExpenseTraveler == true;
+    }
+
     match /travelExpenseRoles/admin {
       allow get: if passwordUser();
+    }
+
+    match /travelExpensePins/{key} {
+      allow read, write: if false;
     }
 
     match /travelExpenseAccounts/{username} {
@@ -24,7 +34,7 @@ service cloud.firestore {
 
     match /travelExpenseTrips/{tripId} {
       function member() {
-        return passwordUser() && request.auth.uid in resource.data.memberUids;
+        return (passwordUser() || travelerUser()) && request.auth.uid in resource.data.memberUids;
       }
 
       function validTrip() {

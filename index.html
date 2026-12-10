@@ -16,12 +16,20 @@
 <main>
   <p id="notice" role="status" hidden></p>
   <section id="login" class="card" hidden>
-    <h2>Sign in</h2>
-    <form id="sign-in">
-      <label>Username<input name="username" autocomplete="username" required></label>
-      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <h2>Traveler sign in</h2>
+    <form id="traveler-sign-in">
+      <label>Traveler name<input name="name" autocomplete="username" maxlength="60" required></label>
+      <label>PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" autocomplete="current-password" required></label>
       <button>Sign in</button>
     </form>
+    <details id="admin-login">
+      <summary>Admin sign in</summary>
+      <form id="sign-in">
+        <label>Username<input name="username" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button>Sign in as admin</button>
+      </form>
+    </details>
   </section>
   <div id="workspace" hidden>
     <p id="no-trip" class="card" hidden>Your account has not been linked to the Singapore trip yet.</p>
@@ -72,10 +80,16 @@
   <section id="account-tools" hidden>
     <h3>Create traveler account</h3>
     <form id="create-account">
-      <label>Username<input name="username" autocomplete="off" required></label>
-        <label>Password<input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
+        <label>Traveler name<input name="name" autocomplete="off" maxlength="60" required></label>
+        <label>PIN (1–8 digits)<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" autocomplete="new-password" required></label>
       <button>Create account</button>
     </form>
+      <form id="reset-account" hidden>
+        <h3>Reset traveler PIN</h3>
+        <label>Traveler account<select name="account" required></select></label>
+        <label>New PIN (1–8 digits)<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" autocomplete="new-password" required></label>
+        <button>Reset PIN</button>
+      </form>
       <div id="account-share" hidden>
         <label>Sign-in details<textarea id="account-details" rows="3" readonly spellcheck="false"></textarea></label>
         <button id="copy-account" class="light" type="button">Copy sign-in details</button>
