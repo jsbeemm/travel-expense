@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#faf8f2">
 <title>Singapore trip expense</title>
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=20261210-setup2">
 <header>
   <div class="bar">
     <h1>Singapore trip expense</h1>
@@ -14,6 +14,7 @@
   </div>
 </header>
 <main>
+  <p id="startup" class="card" role="status">Loading sign-in…</p>
   <p id="notice" role="status" hidden></p>
   <section id="login" class="card" hidden>
     <h2>Traveler sign in</h2>
@@ -100,5 +101,5 @@
     <button id="auth" class="light" type="button" hidden>Sign out</button>
   </div>
 </dialog>
-<script type="module" src="./app.mjs"></script>
+<script type="module" src="./app.mjs?v=20261210-setup2"></script>
 </html>

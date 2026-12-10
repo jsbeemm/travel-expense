@@ -1,5 +1,5 @@
 import { summarize } from './ledger.mjs';
-import { connect } from './persistence.mjs';
+import { connect } from './persistence.mjs?v=20261210-setup2';
 
 const $ = id => document.getElementById(id);
 const money = amount => new Intl.NumberFormat('en').format(amount) + ' MMK';
@@ -308,7 +308,10 @@ async function watch(user) {
   $('login').hidden = !!user;
   $('workspace').hidden = true;
   receive([]);
-  if (!user) return;
+  if (!user) {
+    $('startup').hidden = true;
+    return;
+  }
   try {
     const role = await storage.sessionRole(user);
     if (account !== user) return;
@@ -317,6 +320,7 @@ async function watch(user) {
       return;
     }
     admin = role === 'admin';
+    $('startup').hidden = true;
     $('workspace').hidden = false;
     render();
     unsubscribe = watchSingapore(user);
@@ -329,7 +333,10 @@ async function watch(user) {
       }, error => notice(error.message));
     }
   } catch (error) {
-    if (account === user) notice(error.message);
+    if (account === user) {
+      $('startup').hidden = true;
+      notice(error.message);
+    }
   }
 }
 
@@ -373,9 +380,11 @@ try {
     };
   } else {
     admin = true;
+    $('startup').hidden = true;
     $('workspace').hidden = false;
     watchSingapore(undefined);
   }
 } catch (error) {
+  $('startup').hidden = true;
   notice('Could not open the app. ' + error.message);
 }
