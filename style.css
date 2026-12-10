@@ -1,0 +1,38 @@
+:root { font-family: "Noto Sans Myanmar", "Myanmar Text", system-ui, sans-serif; background:#f5f5ed; color:#183229; line-height:1.65; color-scheme:light }
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body { margin:0 }
+header { background:#16392e; color:#fffdf3; padding:0 max(20px, calc((100% - 1120px)/2)) 60px }
+.bar { min-height:66px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #ffffff35; gap:12px }
+.intro { margin-top:24px }
+h1 { font-size:clamp(1.6rem, 5vw, 3rem); margin:0; line-height:1.5 }
+h2 { font-size:1.04rem; margin:0 0 14px }
+p { margin:0 }
+.intro p { color:#d2e4d7 }
+main { max-width:1160px; margin:-40px auto 48px; padding:0 20px }
+.card, .metrics section, #notice { background:#fffefa; border:1px solid #dce2d7; border-radius:16px; padding:18px; margin-bottom:16px }
+.trips { display:grid; grid-template-columns:auto minmax(140px,1fr) minmax(240px,1.5fr); align-items:center; gap:12px }
+.trips form, .inline { display:flex; gap:8px }
+.metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px }
+.metrics p, small { color:#51675d }
+.metrics strong { font-size:clamp(.95rem,2.6vw,1.5rem); overflow-wrap:anywhere }
+.columns { display:grid; grid-template-columns:1fr 1fr; gap:16px }
+input,select,button { font:inherit; min-height:42px; border-radius:9px; padding:7px 10px }
+input,select { width:100%; min-width:0; border:1px solid #bfcbbf; background:white; color:inherit }
+button { background:#235844; color:white; border:1px solid transparent; flex:none; cursor:pointer }
+button:hover { background:#16392e }
+button:disabled { opacity:.55; cursor:wait }
+.light { background:#edf4e8; color:#183229 }
+.light:hover { background:#d5e9d9 }
+label { display:block }
+form:not(.inline):not(#new-trip) { display:grid; gap:10px }
+fieldset { min-width:0; border:1px solid #dce2d7; border-radius:9px; margin:0 }
+#beneficiaries { display:flex; flex-wrap:wrap; gap:6px 16px }
+input[type=checkbox] { width:auto; min-height:0; margin-right:5px }
+.row { border-top:1px solid #e0e6dd; padding:12px 0; display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; justify-content:space-between; overflow-wrap:anywhere }
+.row:first-child { margin-top:12px }
+.row small { display:block }
+.row form { width:100%; grid-template-columns:minmax(0,1fr) auto }
+.empty { color:#51675d; margin-top:12px }
+#notice { position:relative; overflow-wrap:anywhere }
+@media(max-width:720px) { .columns,.trips { grid-template-columns:1fr } .metrics { grid-template-columns:repeat(2,minmax(0,1fr)) } }

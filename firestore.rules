@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/trips/{tripId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['id', 'title', 'created', 'people', 'expenses', 'payments'])
+        && request.resource.data.id == tripId
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.created is int
+        && request.resource.data.people is list
+        && request.resource.data.expenses is list
+        && request.resource.data.payments is list;
+    }
+  }
+}
