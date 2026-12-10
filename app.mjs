@@ -12,6 +12,8 @@ let admin = false;
 let unsubscribe;
 let unsubscribeAccounts;
 let accounts = [];
+let syncingRoster = false;
+let lastRosterRequest = '';
 let busy = false;
 let storage;
 
@@ -34,6 +36,25 @@ function receive(items) {
   trip = items.find(item => item.id === singaporeId)
     || items.find(item => singaporeNames.has(item.title.trim().toLowerCase()));
   render();
+  reconcileRoster();
+}
+
+async function reconcileRoster() {
+  if (!admin || !trip || !storage.syncTravelers || syncingRoster) return;
+  const missing = accounts.filter(item => !Object.hasOwn(trip.members || {}, item.uid));
+  if (!missing.length) return;
+  const signature = JSON.stringify([trip.id, ...missing.map(item => item.uid)]);
+  if (signature === lastRosterRequest) return;
+  lastRosterRequest = signature;
+  syncingRoster = true;
+  try {
+    await storage.syncTravelers(trip.id);
+  } catch (error) {
+    notice('Could not update the traveler list. ' + error.message);
+  } finally {
+    syncingRoster = false;
+    reconcileRoster();
+  }
 }
 
 function showRows(id, rows, empty) {
@@ -63,7 +84,7 @@ function withRemove(item, tripId, field, id, label) {
 
 function render() {
   $('open-settings').hidden = !account || $('workspace').hidden;
-  $('account-tools').hidden = !admin || !storage?.signIn;
+  $('account-tools').hidden = !admin || !storage?.signIn || !trip;
   const reset = $('reset-account');
   reset.hidden = !accounts.length;
   updateOptions(reset.elements.account, 'Select an account', accounts.map(item => [item.name, item.id]));
@@ -80,42 +101,19 @@ function render() {
   const names = new Map(trip.people.map(person => [person.id, person.name]));
   $('payer-field').hidden = !admin;
   $('new-expense').elements.payer.disabled = !admin;
-  const assignments = Object.entries(trip.members || {});
-  const linkedPeople = new Set(assignments.map(([, personId]) => personId));
-  const available = accounts.filter(item => !Object.hasOwn(trip.members || {}, item.uid));
-  const unlinkedPeople = people.filter(person => !linkedPeople.has(person.id));
-  $('assign-account').hidden = !admin || !available.length;
-  $('account-picker-help').hidden = !admin || !!available.length;
-  $('account-picker-help').textContent = accounts.length
-    ? 'All traveler accounts are linked to this trip.'
-    : 'Create a traveler account in Settings to add it here.';
-  const picker = $('assign-account');
-  updateOptions(picker.elements.username, 'Select an account', available.map(item => [item.name, item.id]));
-  $('existing-person').hidden = !unlinkedPeople.length;
-  updateOptions(picker.elements.person, 'Add as a new traveler', unlinkedPeople.map(person => [person.name, person.id]));
   $('total').textContent = money(total);
   $('summary-label').textContent = admin ? 'Travelers' : 'Your share';
   $('count').textContent = admin ? String(people.length) : money(visiblePeople[0]?.share || 0);
   $('paid').textContent = money(visiblePayments.reduce((sum, payment) => sum + (admin || payment.from === memberId ? payment.amount : 0), 0));
   $('remaining').textContent = money(visibleDue.reduce((sum, payment) => sum + (admin || payment.from === memberId ? payment.amount : 0), 0));
-  showRows('people', visiblePeople.map(person => {
-    const item = row(
+  showRows('people', visiblePeople.map(person => row(
     person.name,
     'Paid upfront: ' + money(person.paid) + ' · ' + (
       person.balance > 0 ? 'To receive: ' + money(person.balance)
         : person.balance < 0 ? 'To pay: ' + money(-person.balance) : 'Settled'
     ),
     'Share: ' + money(person.share),
-    );
-    const linked = admin && assignments.find(([, personId]) => personId === person.id);
-    if (linked) {
-      const button = element('button', 'Unlink account', 'light');
-      button.type = 'button';
-      button.onclick = () => unlinkAccount(trip.id, person.id, button);
-      item.append(button);
-    }
-    return item;
-  }), 'No travelers yet.');
+  )), 'No travelers yet.');
 
   const expenseForm = $('new-expense');
   expenseForm.hidden = !people.length;
@@ -229,33 +227,41 @@ bindForm('traveler-sign-in', (data, form, button) => act(async () => {
   form.reset();
 }, button));
 
+bindForm('activate-account', (data, form, button) => act(async () => {
+  const { name } = await storage.activateAccount(data.get('name'), data.get('code'), data.get('pin'));
+  form.reset();
+  $('pin-setup').open = false;
+  const login = $('traveler-sign-in');
+  login.elements.name.value = name;
+  login.elements.pin.focus();
+  notice('PIN saved. Sign in with the PIN you just set.');
+}, button));
+
 function clearAccountDetails() {
   $('account-details').value = '';
   $('account-share').hidden = true;
 }
 
-function showAccountDetails(name, pin) {
+function showAccountDetails(name, code) {
   const link = new URL(location.pathname, location.origin);
-  $('account-details').value = `App: ${link.href}\nTraveler: ${name}\nPIN: ${pin}`;
+  $('account-details').value = `App: ${link.href}\nTraveler: ${name}\nSetup code: ${code}\nChoose Set your PIN. The code expires in 48 hours.`;
   $('account-share').hidden = false;
 }
 
 bindForm('create-account', (data, form, button) => act(async () => {
   clearAccountDetails();
-  const pin = data.get('pin');
-  const { name } = await storage.createAccount(data.get('name'), pin);
-  showAccountDetails(name, pin);
+  const { name, code } = await storage.createAccount(data.get('name'), trip.id);
+  showAccountDetails(name, code);
   form.reset();
-  notice('Account created. Select it under Travelers to add it to the trip.');
+  notice('Traveler added to the trip. Share the setup code so they can choose their PIN.');
 }, button));
 
 bindForm('reset-account', (data, form, button) => act(async () => {
   clearAccountDetails();
-  const pin = data.get('pin');
-  const { name } = await storage.resetAccount(data.get('account'), pin);
-  showAccountDetails(name, pin);
+  const { name, code } = await storage.resetAccount(data.get('account'));
+  showAccountDetails(name, code);
   form.reset();
-  notice('PIN reset. Share the new sign-in details with the traveler.');
+  notice('PIN reset. Share the new setup code so the traveler can choose another PIN.');
 }, button));
 
 $('copy-account').onclick = async () => {
@@ -274,35 +280,6 @@ function updateOptions(select, placeholder, options) {
   const previous = select.value;
   select.replaceChildren(new Option(placeholder, ''), ...options.map(([label, value]) => new Option(label, value)));
   if (options.some(([, value]) => value === previous)) select.value = previous;
-}
-
-bindForm('assign-account', (data, form, button) => {
-  const account = accounts.find(item => item.id === data.get('username'));
-  if (!account) return notice('Select a traveler account.');
-  const existing = data.get('person');
-  const newPerson = { id: uuid(), name: account.name };
-  const tripId = trip.id;
-  act(async () => {
-    await storage.linkAccount(tripId, account.id, (trip, uid) => {
-      const members = { ...trip.members };
-      if (Object.hasOwn(members, uid)) throw new Error('This account is already linked.');
-      if (existing && (!trip.people.some(person => person.id === existing) || Object.values(members).includes(existing))) {
-        throw new Error('This traveler is no longer available to link.');
-      }
-      const people = existing ? trip.people : [...trip.people, newPerson];
-      members[uid] = existing || newPerson.id;
-      return { ...trip, people, personIds: people.map(person => person.id), members, memberUids: Object.keys(members) };
-    });
-    form.reset();
-  }, button);
-});
-
-function unlinkAccount(tripId, personId, button) {
-  if (!confirm('Remove this traveler’s access to the trip?')) return;
-  save(tripId, trip => {
-    const members = Object.fromEntries(Object.entries(trip.members).filter(([, person]) => person !== personId));
-    return { ...trip, members, memberUids: Object.keys(members) };
-  }, null, button);
 }
 
 $('open-settings').onclick = () => {
@@ -324,6 +301,7 @@ async function watch(user) {
   unsubscribe?.();
   unsubscribeAccounts?.();
   accounts = [];
+  lastRosterRequest = '';
   account = user;
   admin = false;
   $('auth').hidden = !user;
@@ -347,6 +325,7 @@ async function watch(user) {
         if (account !== user) return;
         accounts = items.sort((a, b) => a.name.localeCompare(b.name));
         render();
+        reconcileRoster();
       }, error => notice(error.message));
     }
   } catch (error) {

@@ -22,6 +22,15 @@
       <label>PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" autocomplete="current-password" required></label>
       <button>Sign in</button>
     </form>
+    <details id="pin-setup">
+      <summary>Set your PIN</summary>
+      <form id="activate-account">
+        <label>Traveler name<input name="name" autocomplete="username" maxlength="60" required></label>
+        <label>Setup code<input name="code" autocomplete="one-time-code" maxlength="20" required></label>
+        <label>Your PIN (1–8 digits)<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" autocomplete="new-password" required></label>
+        <button>Save PIN</button>
+      </form>
+    </details>
     <details id="admin-login">
       <summary>Admin sign in</summary>
       <form id="sign-in">
@@ -43,12 +52,6 @@
       <div class="columns">
         <div>
           <section class="card"><h2>Travelers</h2>
-            <form id="assign-account" hidden>
-              <label>Traveler account<select name="username" required></select></label>
-              <label id="existing-person" hidden>Use existing traveler<select name="person"></select></label>
-              <button>Add traveler</button>
-            </form>
-            <p id="account-picker-help" class="empty" hidden></p>
             <div id="people"></div>
           </section>
           <section class="card"><h2>Expenses</h2>
@@ -81,13 +84,11 @@
     <h3>Create traveler account</h3>
     <form id="create-account">
         <label>Traveler name<input name="name" autocomplete="off" maxlength="60" required></label>
-        <label>PIN (1–8 digits)<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" autocomplete="new-password" required></label>
       <button>Create account</button>
     </form>
       <form id="reset-account" hidden>
         <h3>Reset traveler PIN</h3>
         <label>Traveler account<select name="account" required></select></label>
-        <label>New PIN (1–8 digits)<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" autocomplete="new-password" required></label>
         <button>Reset PIN</button>
       </form>
       <div id="account-share" hidden>

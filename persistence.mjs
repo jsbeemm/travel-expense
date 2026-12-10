@@ -51,11 +51,17 @@ export async function connect() {
       const role = await getDoc(doc(db, 'travelExpenseRoles', 'admin'));
       return role.data()?.uid === user.uid ? 'admin' : 'traveler';
     },
-    async createAccount(name, pin) {
-      return (await callPin({ action: 'create', name, pin })).data;
+    async createAccount(name, tripId) {
+      return (await callPin({ action: 'createSetup', name, tripId })).data;
     },
-    async resetAccount(accountId, pin) {
-      return (await callPin({ action: 'reset', accountId, pin })).data;
+    async resetAccount(accountId) {
+      return (await callPin({ action: 'resetSetup', accountId })).data;
+    },
+    async activateAccount(name, code, pin) {
+      return (await callPin({ action: 'activate', name, code, pin })).data;
+    },
+    syncTravelers(tripId) {
+      return callPin({ action: 'syncTravelers', tripId });
     },
     watchAccounts(callback, onError) {
       return onSnapshot(registry, snapshot => {
@@ -73,15 +79,6 @@ export async function connect() {
       await runTransaction(db, async transaction => {
         const current = await transaction.get(ref);
         transaction.set(ref, update(current.data()));
-      });
-    },
-    linkAccount(tripId, accountId, update) {
-      const ref = doc(trips, tripId);
-      return runTransaction(db, async transaction => {
-        const account = await transaction.get(doc(registry, accountId));
-        const trip = await transaction.get(ref);
-        if (!account.exists()) throw new Error('Traveler account not found.');
-        transaction.set(ref, update(trip.data(), account.data().uid));
       });
     },
     submitExpense(id, expense, user) {
