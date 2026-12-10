@@ -2,12 +2,16 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#16392e">
-<title>Trip expenses</title>
+<meta name="theme-color" content="#faf8f2">
+<title>Singapore trip expense</title>
 <link rel="stylesheet" href="./style.css">
 <header>
-  <div class="bar"><strong>Trip expenses</strong><button id="auth" class="light" hidden></button></div>
-  <div class="intro"><h1>Split trip expenses</h1><p id="storage"></p></div>
+  <div class="bar">
+    <h1>Singapore trip expense</h1>
+    <div class="toolbar">
+      <button id="open-settings" class="light" type="button" hidden>Settings</button>
+    </div>
+  </div>
 </header>
 <main>
   <p id="notice" role="status" hidden></p>
@@ -20,19 +24,7 @@
     </form>
   </section>
   <div id="workspace" hidden>
-    <section class="card trips">
-      <label for="trip">Trip</label>
-      <select id="trip" aria-label="Trip"></select>
-      <form id="new-trip"><input name="title" aria-label="Trip name" placeholder="Trip name" maxlength="80" required><button>Add trip</button></form>
-    </section>
-    <section id="account-tools" class="card" hidden>
-      <h2>Create traveler account</h2>
-      <form id="create-account">
-        <label>Username<input name="username" autocomplete="off" required></label>
-        <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
-        <button>Create account</button>
-      </form>
-    </section>
+    <p id="no-trip" class="card" hidden>Your account has not been linked to the Singapore trip yet.</p>
     <div id="details" hidden>
       <div class="metrics">
         <section><p>Trip expenses</p><strong id="total"></strong></section>
@@ -72,5 +64,27 @@
     </div>
   </div>
 </main>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <div class="dialog-header">
+    <h2 id="settings-title">Settings</h2>
+    <button class="light" data-close type="button">Done</button>
+  </div>
+  <p class="feedback" role="status" hidden></p>
+  <section id="account-tools" hidden>
+    <h3>Create traveler account</h3>
+    <form id="create-account">
+      <label>Username<input name="username" autocomplete="off" required></label>
+        <label>Password<input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
+      <button>Create account</button>
+    </form>
+      <div id="account-share" hidden>
+        <label>Sign-in details<textarea id="account-details" rows="3" readonly spellcheck="false"></textarea></label>
+        <button id="copy-account" class="light" type="button">Copy sign-in details</button>
+      </div>
+  </section>
+  <div class="settings-actions">
+    <button id="auth" class="light" type="button" hidden>Sign out</button>
+  </div>
+</dialog>
 <script type="module" src="./app.mjs"></script>
 </html>

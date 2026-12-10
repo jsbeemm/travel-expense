@@ -1,6 +1,6 @@
 # Trip expenses
 
-The admin creates trips, adds travelers, creates traveler accounts, and links each account to a traveler on a trip. Travelers sign in with a username and password. They see their share and settlements and can record an expense they paid. A traveler expense counts as soon as it is saved. The admin records repayments and can remove incorrect entries.
+The admin manages the Singapore trip, adds travelers, and links their accounts. Open **Settings** to create a traveler account or sign out. After creating an account, **Copy sign-in details** copies the app link, username, and password for private sharing. Travelers sign in to see their share and settlements and can record an expense they paid. The admin records repayments and can remove incorrect entries.
 
 Expenses are split equally among the selected travelers in whole MMK. Any remainder is allocated one kyat at a time in traveler order. Recording a partial repayment recalculates the outstanding balances.
 
@@ -10,7 +10,7 @@ Expenses are split equally among the selected travelers in whole MMK. Any remain
 2. In **Authentication → Users**, create an account with the email `yourusername@login.travel-expense.invalid` and a password you choose. Use a lowercase username of 3–32 letters, digits, periods, underscores, or hyphens, starting with a letter or digit. Copy the account's UID.
 3. In the default Firestore database, create a document at `travelExpenseRoles/admin`. Add a string field named `uid` whose value is the copied UID.
 4. Deploy the Firestore rules. If the Firebase project serves another app, merge the new paths into the existing rules before deploying. For a dedicated project, run `firebase deploy --only firestore:rules --project js-bee`.
-5. Sign in to the web app with the username portion and the chosen password. Use **Create traveler account**, then **Link account to trip** on the selected trip.
+5. Sign in to the web app with the username portion and the chosen password. Use **Settings → Create traveler account**, then **Link account to trip** under Travelers.
 
 The email-shaped login identifier is internal to Firebase. The app does not send password reset emails to it. Use a unique password for each account and share initial passwords privately.
 
