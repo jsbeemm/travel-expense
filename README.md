@@ -10,7 +10,7 @@ Expenses are split equally among the selected travelers in whole MMK. Any remain
 2. In **Authentication → Users**, create an account with the email `yourusername@login.travel-expense.invalid` and a password you choose. Use a lowercase username of 3–32 letters, digits, periods, underscores, or hyphens, starting with a letter or digit. Copy the account's UID.
 3. In the default Firestore database, create a document at `travelExpenseRoles/admin`. Add a string field named `uid` whose value is the copied UID.
 4. Deploy the Firestore rules. If the Firebase project serves another app, merge the new paths into the existing rules before deploying. For a dedicated project, run `firebase deploy --only firestore:rules --project js-bee`.
-5. Sign in to the web app with the username portion and the chosen password. Use **Settings → Create traveler account**, then **Link account to trip** under Travelers.
+5. Sign in to the web app with the username portion and the chosen password. Use **Settings → Create traveler account**, then select the account under **Travelers** and click **Add traveler**.
 
 The email-shaped login identifier is internal to Firebase. The app does not send password reset emails to it. Use a unique password for each account and share initial passwords privately.
 

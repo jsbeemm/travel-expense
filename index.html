@@ -35,14 +35,13 @@
       <div class="columns">
         <div>
           <section class="card"><h2>Travelers</h2>
-            <form id="new-person" class="inline"><input name="person" aria-label="Traveler name" placeholder="Traveler name" maxlength="60" required><button>Add</button></form>
-            <div id="people"></div>
             <form id="assign-account" hidden>
-              <label>Traveler<select name="person" required></select></label>
-              <label>Username<input name="username" autocomplete="off" required></label>
-              <button>Link account to trip</button>
-              <button id="unlink-account" type="button" class="light">Unlink selected traveler</button>
+              <label>Traveler account<select name="username" required></select></label>
+              <label id="existing-person" hidden>Use existing traveler<select name="person"></select></label>
+              <button>Add traveler</button>
             </form>
+            <p id="account-picker-help" class="empty" hidden></p>
+            <div id="people"></div>
           </section>
           <section class="card"><h2>Expenses</h2>
             <p id="expense-help">Add a traveler before recording expenses.</p>

@@ -58,10 +58,10 @@ export async function connect() {
         await authSdk.signOut(provisioningAuth);
       }
     },
-    async findAccount(username) {
-      const entry = await getDoc(accountDoc(username));
-      if (!entry.exists()) throw new Error('No account matches this username.');
-      return entry.data().uid;
+    watchAccounts(callback, onError) {
+      return onSnapshot(registry, snapshot => {
+        callback(snapshot.docs.map(entry => ({ username: entry.id, uid: entry.data().uid })));
+      }, onError);
     },
     watch(callback, onError, user, admin) {
       const source = admin ? trips : query(trips, where('memberUids', 'array-contains', user.uid));

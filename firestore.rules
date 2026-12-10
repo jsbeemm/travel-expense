@@ -16,7 +16,7 @@ service cloud.firestore {
     }
 
     match /travelExpenseAccounts/{username} {
-      allow get: if admin();
+      allow get, list: if admin();
       allow create: if admin()
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid is string;
